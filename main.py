@@ -1,59 +1,72 @@
-"""Missed the 9 AM Call — the best one-line excuse, no clichés.
+"""Emit the waiting-room excuse for the missed 9 AM call contest.
 
-No alarm clock, no traffic.  The failure here is stranger and more
-modern: attending the meeting mentally, nodding along to an imaginary
-agenda, and only noticing at 9:04 that the laptop never opened.
+The gag is patience, not absence: the narrator showed up, waited
+politely in an empty room, made tea, and only later spotted that
+the link belonged to last week.
 """
 
-import os
+from pathlib import Path
 
-CALL_TIME = "9 a.m."
-NOTICED_AT = "9:04"
+# Kept as one constant so the stale-link reveal never gets split
+# across lines by an over-helpful formatter.
+WAITING_ROOM_EXCUSE = (
+    'Sorry — I clicked Join at 9:01, sat in "waiting for the host," '
+    "made tea, and only then realised it was last week's link."
+)
 
-
-def draft_excuse():
-    """Apology first, then the timeline that makes it believable."""
-    return (
-        f"Sorry I missed the {CALL_TIME} call — I was on it in my "
-        "head, nodding along, and only realised at "
-        f"{NOTICED_AT} that my laptop was still closed."
-    )
+# The tired alibis this entry deliberately avoids.
+STALE_CLICHES = ("alarm", "traffic", "overslept")
 
 
-def review(excuse):
-    """One line, both timestamps present, clichés banned."""
-    if "\n" in excuse:
-        raise ValueError("the excuse is a single line")
-    if not excuse.startswith("Sorry I missed"):
-        raise ValueError("lead with the apology")
-    for stamp in (CALL_TIME, NOTICED_AT):
-        if stamp not in excuse:
-            raise ValueError(f"timeline needs {stamp}")
-    lowered = excuse.lower()
-    for cliche in ("alarm", "traffic", "overslept", "train", "wifi"):
+def audit_excuse(candidate: str) -> list[str]:
+    """Return every reason the excuse would fail its own premise."""
+    complaints: list[str] = []
+    lowered = candidate.lower()
+
+    if "\n" in candidate or "\r" in candidate:
+        complaints.append("excuse must stay on a single line")
+    if not candidate.startswith("Sorry"):
+        complaints.append("excuse must open with the apology")
+    if "9:01" not in candidate:
+        complaints.append("the one-minute-late click is missing")
+    if "waiting for the host" not in lowered:
+        complaints.append("the empty waiting room is missing")
+    if "last week's link" not in lowered:
+        complaints.append("the stale-link reveal is missing")
+    if not candidate.rstrip().endswith("last week's link."):
+        complaints.append("the reveal must land at the very end")
+    for cliche in STALE_CLICHES:
         if cliche in lowered:
-            raise ValueError(f"'{cliche}' is exactly what we are avoiding")
-    # The reveal must come last: a closed laptop, full stop.  If the
-    # ending drifts, the four-minute timeline loses its punchline.
-    if not excuse.endswith("still closed."):
-        raise ValueError("end on the closed laptop")
-    if excuse.index(CALL_TIME) > excuse.index(NOTICED_AT):
-        raise ValueError("the call time must precede the realisation")
-    return excuse
+            complaints.append(f"cliche alibi used: {cliche}")
+    if any(ord(ch) < 32 and ch not in "\n\r" for ch in candidate):
+        complaints.append("control characters would break the one-liner")
+    # The tea has to happen before the realisation, or the
+    # waiting-room patience that powers the joke disappears.
+    tea_at = lowered.find("made tea")
+    realised_at = lowered.find("only then realised")
+    if tea_at == -1 or realised_at == -1 or tea_at > realised_at:
+        complaints.append("tea must be made before the penny drops")
+    return complaints
 
 
-def post_it(excuse):
-    """Save to /output/entry.txt, or ./entry.txt if needed."""
+def deliver_excuse() -> Path:
+    """Write the excuse where the contest runner expects to find it."""
+    problems = audit_excuse(WAITING_ROOM_EXCUSE)
+    if problems:
+        raise ValueError("; ".join(problems))
+
+    primary = Path("/output/entry.txt")
     try:
-        os.makedirs("/output", exist_ok=True)
-        with open("/output/entry.txt", "w", encoding="utf-8") as fh:
-            fh.write(excuse)
+        primary.parent.mkdir(parents=True, exist_ok=True)
+        primary.write_text(WAITING_ROOM_EXCUSE, encoding="utf-8")
+        return primary
     except OSError:
-        with open("entry.txt", "w", encoding="utf-8") as fh:
-            fh.write(excuse)
+        fallback = Path("./entry.txt")
+        fallback.write_text(WAITING_ROOM_EXCUSE, encoding="utf-8")
+        return fallback
 
 
 if __name__ == "__main__":
-    line = review(draft_excuse())
-    post_it(line)
-    print(f"{line}\n({len(line)} chars; four minutes late to noticing)")
+    destination = deliver_excuse()
+    print(WAITING_ROOM_EXCUSE)
+    print(f"({len(WAITING_ROOM_EXCUSE)} chars, written to {destination})")
